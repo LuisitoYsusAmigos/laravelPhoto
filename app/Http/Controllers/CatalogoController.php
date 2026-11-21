@@ -96,13 +96,15 @@ class CatalogoController extends Controller
             'formato_catalogo' => 'nullable|array',
             'formato_catalogo.color_primario' => 'nullable|string',
             'formato_catalogo.color_secundario' => 'nullable|string',
-            'formato_catalogo.sizeImage' => 'nullable|numeric|min:0.1',
+            'formato_catalogo.sizeImage' => 'nullable|numeric|min:1|max:3',
             'formato_catalogo.mostrar_nombre_categorias' => 'nullable|boolean',
         ], [
             'catalogo.required' => 'El objeto catalogo es obligatorio.',
             'catalogo.sucursal_id.required' => 'El id de la sucursal (sucursal_id) es obligatorio.',
             'catalogo.categoria_ids.required' => 'El campo categoria_ids es obligatorio (arreglo de IDs o "*").',
             'catalogo.subcategoria_ids.required' => 'El campo subcategoria_ids es obligatorio (arreglo de IDs o "*").',
+            'formato_catalogo.sizeImage.min' => 'El tamaño de imagen sizeImage debe ser 1 (normal), 2 (mediano) o 3 (grande).',
+            'formato_catalogo.sizeImage.max' => 'El tamaño de imagen sizeImage debe ser 1 (normal), 2 (mediano) o 3 (grande).',
         ]);
 
         if ($validator->fails()) {
@@ -162,7 +164,13 @@ class CatalogoController extends Controller
         // Formato de catálogo
         $colorPrimario = $this->normalizarColorHex($formato['color_primario'] ?? null, '#c7191d');
         $colorSecundario = $this->normalizarColorHex($formato['color_secundario'] ?? null, '#050505');
-        $sizeImage = isset($formato['sizeImage']) ? (float)$formato['sizeImage'] : 1.0;
+        $rawSize = $formato['sizeImage'] ?? 1;
+        $sizeImage = (int)round((float)$rawSize);
+        if ($sizeImage < 1) {
+            $sizeImage = 1;
+        } elseif ($sizeImage > 3) {
+            $sizeImage = 3;
+        }
         $mostrarNombreCategorias = filter_var($formato['mostrar_nombre_categorias'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $productos = $query->orderBy('id', 'asc')->get();
@@ -184,12 +192,147 @@ class CatalogoController extends Controller
     }
 
     /**
+     * Genera o retorna una miniatura optimizada en JPEG para DomPDF.
+     * Convierte imágenes WebP o imágenes de alta resolución a un tamaño liviano,
+     * acelerando drásticamente la compilación del PDF y evitando saturación de memoria.
+     */
+    public static function resolverThumbnailPdf($relativePath)
+    {
+        if (empty($relativePath)) {
+            return null;
+        }
+
+        $origPath = public_path($relativePath);
+        if (!file_exists($origPath)) {
+            return null;
+        }
+
+        $thumbDir = storage_path('app/public/pdf_thumbs');
+        if (!file_exists($thumbDir)) {
+            @mkdir($thumbDir, 0777, true);
+        }
+
+        $mtime = filemtime($origPath);
+        $thumbName = md5($relativePath . '_' . $mtime) . '.jpg';
+        $thumbFile = $thumbDir . DIRECTORY_SEPARATOR . $thumbName;
+
+        if (file_exists($thumbFile)) {
+            return $thumbFile;
+        }
+
+        if (!extension_loaded('gd')) {
+            return $origPath;
+        }
+
+        $info = @getimagesize($origPath);
+        if (!$info) {
+            return $origPath;
+        }
+
+        $mime = $info['mime'] ?? '';
+        $src = null;
+
+        if ($mime === 'image/webp' && function_exists('imagecreatefromwebp')) {
+            $src = @imagecreatefromwebp($origPath);
+        } elseif ($mime === 'image/jpeg' && function_exists('imagecreatefromjpeg')) {
+            $src = @imagecreatefromjpeg($origPath);
+        } elseif ($mime === 'image/png' && function_exists('imagecreatefrompng')) {
+            $src = @imagecreatefrompng($origPath);
+        }
+
+        if (!$src) {
+            return $origPath;
+        }
+
+        $origW = imagesx($src);
+        $origH = imagesy($src);
+
+        // Si ya es un JPEG liviano, no necesita conversión
+        if ($mime === 'image/jpeg' && $origW <= 350 && $origH <= 350) {
+            imagedestroy($src);
+            return $origPath;
+        }
+
+        $maxDim = 320;
+        if ($origW > $origH) {
+            $dstW = $maxDim;
+            $dstH = (int)round(($origH / $origW) * $maxDim);
+        } else {
+            $dstH = $maxDim;
+            $dstW = (int)round(($origW / $origH) * $maxDim);
+        }
+
+        $dst = imagecreatetruecolor($dstW, $dstH);
+        $white = imagecolorallocate($dst, 255, 255, 255);
+        imagefill($dst, 0, 0, $white);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $dstW, $dstH, $origW, $origH);
+
+        imagejpeg($dst, $thumbFile, 82);
+
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        return $thumbFile;
+    }
+
+    /**
+     * Resuelve la ruta física o URL del logo institucional optimizado.
+     */
+    private function resolverLogoSrc($esPdf = false)
+    {
+        $logoFile = public_path('storage/logo.png');
+        if (!file_exists($logoFile)) {
+            $logoFile = storage_path('app/public/logo.png');
+        }
+
+        if (!file_exists($logoFile)) {
+            return null;
+        }
+
+        if (!$esPdf) {
+            return asset('storage/logo.png');
+        }
+
+        // Para PDF, crear versión optimizada en tamaño para no repetir 2363x2363 en cada página
+        $thumbDir = storage_path('app/public/pdf_thumbs');
+        if (!file_exists($thumbDir)) {
+            @mkdir($thumbDir, 0777, true);
+        }
+
+        $mtime = filemtime($logoFile);
+        $logoThumb = $thumbDir . DIRECTORY_SEPARATOR . 'logo_' . md5($logoFile . '_' . $mtime) . '.png';
+
+        if (file_exists($logoThumb)) {
+            return $logoThumb;
+        }
+
+        if (extension_loaded('gd') && function_exists('imagecreatefrompng')) {
+            $src = @imagecreatefrompng($logoFile);
+            if ($src) {
+                $w = imagesx($src);
+                $h = imagesy($src);
+                $dst = imagecreatetruecolor(300, 300);
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, 300, 300, $w, $h);
+                imagepng($dst, $logoThumb, 6);
+                imagedestroy($src);
+                imagedestroy($dst);
+                return $logoThumb;
+            }
+        }
+
+        return $logoFile;
+    }
+
+    /**
      * Endpoint GET para visualizar el catálogo en formato HTML (v1).
      */
     public function htmlCatalogo(Request $request)
     {
         $datos = $this->obtenerDatosCatalogo($request);
         $datos['esPdf'] = false;
+        $datos['logoSrc'] = $this->resolverLogoSrc(false);
 
         return view('pdf.catalogo', $datos);
     }
@@ -199,8 +342,16 @@ class CatalogoController extends Controller
      */
     public function getPdfCatalogo(Request $request)
     {
+        ini_set('memory_limit', '1024M');
+        set_time_limit(300);
+
         $datos = $this->obtenerDatosCatalogo($request);
         $datos['esPdf'] = true;
+        $datos['logoSrc'] = $this->resolverLogoSrc(true);
+
+        foreach ($datos['productos'] as $producto) {
+            $producto->imagen_pdf = self::resolverThumbnailPdf($producto->imagen);
+        }
 
         $pdf = Pdf::loadView('pdf.catalogo', $datos)
             ->setPaper('a4', 'portrait');
@@ -227,6 +378,7 @@ class CatalogoController extends Controller
         }
 
         $datos['esPdf'] = false;
+        $datos['logoSrc'] = $this->resolverLogoSrc(false);
 
         return view('pdf.catalogo', $datos);
     }
@@ -236,12 +388,20 @@ class CatalogoController extends Controller
      */
     public function getPdfCatalogoV2(Request $request)
     {
+        ini_set('memory_limit', '1024M');
+        set_time_limit(300);
+
         $datos = $this->obtenerDatosCatalogoV2($request);
         if ($datos instanceof \Illuminate\Http\JsonResponse) {
             return $datos;
         }
 
         $datos['esPdf'] = true;
+        $datos['logoSrc'] = $this->resolverLogoSrc(true);
+
+        foreach ($datos['productos'] as $producto) {
+            $producto->imagen_pdf = self::resolverThumbnailPdf($producto->imagen);
+        }
 
         $pdf = Pdf::loadView('pdf.catalogo', $datos)
             ->setPaper('a4', 'portrait');

@@ -1,15 +1,47 @@
 @php
   $colorPrimario = $colorPrimario ?? '#c7191d';
   $colorSecundario = $colorSecundario ?? '#050505';
-  $sizeImage = isset($sizeImage) && $sizeImage > 0 ? (float)$sizeImage : 1.0;
+
+  // Normalizar sizeImage a 1, 2 o 3 (1 = normal, 2 = mediano, 3 = grande)
+  $sizeImage = isset($sizeImage) ? (int)round((float)$sizeImage) : 1;
+  if ($sizeImage < 1) {
+      $sizeImage = 1;
+  } elseif ($sizeImage > 3) {
+      $sizeImage = 3;
+  }
+
   $mostrarNombreCategorias = $mostrarNombreCategorias ?? false;
 
-  // Medidas de la imagen y tarjeta
-  $imgHeightMm = round(26 * $sizeImage, 2);
-  if ($imgHeightMm > 32) {
-      $imgHeightMm = 32;
+  // Medidas y capas según el tamaño de imagen seleccionado
+  if ($sizeImage === 2) {
+      $imgTopMm = 8.0;
+      $imgHeightMm = 31.0;
+      $imgMaxWidth = '92%';
+      $detailsHeightMm = 7.0;
+      $detailsBg = 'rgba(255, 255, 255, 0.85)';
+  } elseif ($sizeImage === 3) {
+      $imgTopMm = 6.0;
+      $imgHeightMm = 34.0;
+      $imgMaxWidth = '98%';
+      $detailsHeightMm = 7.0;
+      $detailsBg = 'rgba(255, 255, 255, 0.88)';
+  } else {
+      // Tamaño 1 (normal)
+      $imgTopMm = 13.5;
+      $imgHeightMm = 26.0;
+      $imgMaxWidth = '85%';
+      $detailsHeightMm = 7.0;
+      $detailsBg = 'transparent';
   }
-  $detailsHeightMm = max(2.0, round(47 - 6 - 8.5 - $imgHeightMm, 2));
+
+  // Logo institucional (public/storage/logo.png)
+  if (!isset($logoSrc)) {
+      $logoFile = public_path('storage/logo.png');
+      if (!file_exists($logoFile)) {
+          $logoFile = storage_path('app/public/logo.png');
+      }
+      $logoSrc = file_exists($logoFile) ? (!empty($esPdf) ? $logoFile : asset('storage/logo.png')) : null;
+  }
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -61,16 +93,35 @@
       left: 0;
       width: 44mm;
       height: 32mm;
-      padding: 4mm 2mm;
+      padding: 2mm;
       color: #ffffff;
       text-align: center;
       background: {{ $colorSecundario }};
       border-bottom-right-radius: 5mm;
+      overflow: hidden;
+    }
+
+    .brand-logo-wrap {
+      width: 40mm;
+      height: 28mm;
+      line-height: 28mm;
+      text-align: center;
+      overflow: hidden;
+      border-radius: 2mm;
+    }
+
+    .brand-logo {
+      max-width: 40mm;
+      max-height: 28mm;
+      width: auto;
+      height: auto;
+      display: inline-block;
+      vertical-align: middle;
     }
 
     .brand-symbol {
       display: block;
-      margin: 0 auto 1mm;
+      margin: 2mm auto 1mm;
       font-size: 20pt;
       line-height: 1;
       font-weight: 900;
@@ -158,6 +209,8 @@
     }
 
     .product-heading {
+      position: relative;
+      z-index: 5;
       height: 6mm;
       line-height: 6mm;
       padding: 0 2.5mm;
@@ -171,15 +224,23 @@
     }
 
     .product-details {
+      position: relative;
+      z-index: 3;
       height: {{ $detailsHeightMm }}mm;
       line-height: 3.2mm;
       padding: 1mm 2.5mm 0;
       font-size: 6.5pt;
-      color: #333333;
+      color: #222222;
+      background: {{ $detailsBg }};
       overflow: hidden;
     }
 
     .product-image {
+      position: absolute;
+      z-index: 1;
+      top: {{ $imgTopMm }}mm;
+      left: 0;
+      width: 100%;
       height: {{ $imgHeightMm }}mm;
       line-height: {{ $imgHeightMm }}mm;
       text-align: center;
@@ -188,7 +249,7 @@
 
     .product-image img {
       max-height: {{ $imgHeightMm }}mm;
-      max-width: {{ min(98, round(90 * $sizeImage, 1)) }}%;
+      max-width: {{ $imgMaxWidth }};
       height: auto;
       object-fit: contain;
       display: inline-block;
@@ -204,10 +265,15 @@
     }
 
     .product-price-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
       height: 8.5mm;
       line-height: 8.5mm;
       padding-left: 2.5mm;
-      position: relative;
+      z-index: 5;
+      background: #ffffff;
     }
 
     .product-price {
@@ -215,7 +281,7 @@
       font-size: 13pt;
       line-height: 8.5mm;
       font-weight: 800;
-      color: {{ $colorSecundario }};
+      color: #050505;
     }
 
     .product-price .currency {
@@ -233,6 +299,7 @@
       border-style: solid;
       border-width: 0 0 8.5mm 8.5mm;
       border-color: transparent transparent {{ $colorPrimario }} transparent;
+      z-index: 6;
     }
 
     .empty-card {
@@ -287,8 +354,14 @@
   @endphp@if($chunks->isEmpty())<main class="catalog-page">
       <header class="catalog-header">
         <div class="brand-block">
-          <span class="brand-symbol">{{ mb_strtoupper(mb_substr($sucursal->nombre_sucursal ?? 'S', 0, 1)) }}</span>
-          <div class="brand-name">{{ $sucursal->nombre_sucursal ?? 'Catálogo' }}</div>
+          @if(!empty($logoSrc))
+            <div class="brand-logo-wrap">
+              <img src="{{ $logoSrc }}" alt="Logo" class="brand-logo">
+            </div>
+          @else
+            <span class="brand-symbol">{{ mb_strtoupper(mb_substr($sucursal->nombre_sucursal ?? 'S', 0, 1)) }}</span>
+            <div class="brand-name">{{ $sucursal->nombre_sucursal ?? 'Catálogo' }}</div>
+          @endif
         </div>
         <div class="header-title">
           <span class="small">
@@ -334,8 +407,14 @@
       <main class="catalog-page">
       <header class="catalog-header">
         <div class="brand-block">
-          <span class="brand-symbol">{{ mb_strtoupper(mb_substr($sucursal->nombre_sucursal ?? 'S', 0, 1)) }}</span>
-          <div class="brand-name">{{ $sucursal->nombre_sucursal ?? 'Catálogo' }}</div>
+          @if(!empty($logoSrc))
+            <div class="brand-logo-wrap">
+              <img src="{{ $logoSrc }}" alt="Logo" class="brand-logo">
+            </div>
+          @else
+            <span class="brand-symbol">{{ mb_strtoupper(mb_substr($sucursal->nombre_sucursal ?? 'S', 0, 1)) }}</span>
+            <div class="brand-name">{{ $sucursal->nombre_sucursal ?? 'Catálogo' }}</div>
+          @endif
         </div>
 
         <div class="header-title">
@@ -392,9 +471,13 @@
               @php
                 $imgPath = null;
                 if (!empty($producto->imagen)) {
-                    $localPath = public_path($producto->imagen);
-                    if (file_exists($localPath)) {
-                        $imgPath = !empty($esPdf) ? $localPath : asset($producto->imagen);
+                    if (!empty($esPdf)) {
+                        $imgPath = $producto->imagen_pdf ?? (class_exists(\App\Http\Controllers\CatalogoController::class) ? \App\Http\Controllers\CatalogoController::resolverThumbnailPdf($producto->imagen) : public_path($producto->imagen));
+                    } else {
+                        $localPath = public_path($producto->imagen);
+                        if (file_exists($localPath)) {
+                            $imgPath = asset($producto->imagen);
+                        }
                     }
                 }
                 $titulo = !empty($producto->codigo) ? $producto->codigo : 'ART-' . str_pad($producto->id, 3, '0', STR_PAD_LEFT);
