@@ -14,6 +14,7 @@ class DetalleVentaProducto extends Model
     protected $fillable = [
         'cantidad',
         'precio',
+        'recargo',
         'idVenta',
         'idProducto',
         'id_stock_producto', // Nuevo campo para rastrear lote

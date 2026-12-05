@@ -128,6 +128,7 @@ public function showVentaDetalleProducto($idVenta)
                 'id_stock_producto' => $detalle->id_stock_producto,
                 'cantidad' => $detalle->cantidad,
                 'precio' => $detalle->precio,
+                'recargo' => $detalle->recargo ?? 0,
                 'created_at' => $detalle->created_at,
                 'updated_at' => $detalle->updated_at,
                 'stock_producto' => $detalle->stockProducto, // mantenemos toda la info del lote
@@ -364,7 +365,7 @@ public function getVentaCompleta($id)
         // Añadir precioDetalle y nombreProducto a cada detalle, y eliminar el objeto producto
         foreach ($venta->detalleVentaProductos as $detalle) {
             $producto = $detalle->producto;
-            $detalle->precioDetalle = $detalle->cantidad * $producto->precioVenta;
+            $detalle->precioDetalle = $detalle->cantidad * ($producto->precioVenta + ($detalle->recargo ?? 0));
             $detalle->nombreProducto = $producto->descripcion;
 
             // Eliminar la relación completa para no devolverla en el JSON
@@ -428,7 +429,7 @@ public function getVentaCompletaAdministrativa($id)
         foreach ($venta->detalleVentaProductos as $detalle) {
             if ($detalle->producto) {
                 $producto = $detalle->producto;
-                $detalle->precioDetalle = $detalle->cantidad * $producto->precioVenta;
+                $detalle->precioDetalle = $detalle->cantidad * ($producto->precioVenta + ($detalle->recargo ?? 0));
                 $detalle->nombreProducto = $producto->descripcion;
 
                 // Eliminar la relación completa para no devolverla en el JSON

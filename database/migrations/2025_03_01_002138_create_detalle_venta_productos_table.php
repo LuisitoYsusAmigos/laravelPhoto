@@ -12,6 +12,7 @@ class CreateDetalleVentaProductosTable extends Migration
             $table->id();
             $table->integer('cantidad');
             $table->integer('precio'); // Ahora lo defines manualmente en el controlador
+            $table->integer('recargo')->default(0);
 
             $table->unsignedBigInteger('idVenta');
             $table->unsignedBigInteger('idProducto');

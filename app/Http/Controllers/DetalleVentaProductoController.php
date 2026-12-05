@@ -33,10 +33,13 @@ class DetalleVentaProductoController extends Controller
         $validated = $request->validate([
             'cantidad' => 'required|integer|min:1',
             'precio' => 'required|numeric|min:0',
+            'recargo' => 'nullable|integer|min:0',
             'idVenta' => 'required|exists:ventas,id',
             'idProducto' => 'required|exists:productos,id',
             'id_stock_producto' => 'required|exists:stock_productos,id',
         ]);
+
+        $validated['recargo'] = $validated['recargo'] ?? 0;
 
         $detalle = DetalleVentaProducto::create($validated);
         return response()->json($detalle, 201);
@@ -54,10 +57,15 @@ class DetalleVentaProductoController extends Controller
         $validated = $request->validate([
             'cantidad' => 'required|integer|min:1',
             'precio' => 'required|numeric|min:0',
+            'recargo' => 'nullable|integer|min:0',
             'idVenta' => 'required|exists:ventas,id',
             'idProducto' => 'required|exists:productos,id',
             'id_stock_producto' => 'required|exists:stock_productos,id',
         ]);
+
+        if (array_key_exists('recargo', $validated) && $validated['recargo'] === null) {
+            $validated['recargo'] = 0;
+        }
 
         $detalle->update($validated);
         return response()->json($detalle);

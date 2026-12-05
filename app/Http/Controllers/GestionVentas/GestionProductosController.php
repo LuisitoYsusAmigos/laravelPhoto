@@ -25,7 +25,8 @@ class GestionProductosController extends Controller
         foreach ($detalles as $item) {
             $producto = $this->validarProducto($item['idProducto']);
             $this->validarStock($producto, $item['cantidad']);
-            $totalProducto = $this->procesarProductoIndividual($venta, $producto, $item['cantidad']);
+            $recargo = (int) ($item['recargo'] ?? 0);
+            $totalProducto = $this->procesarProductoIndividual($venta, $producto, $item['cantidad'], $recargo);
             $totalProductos += $totalProducto;
         }
 
@@ -59,10 +60,10 @@ class GestionProductosController extends Controller
     /**
      * Procesa un producto individual aplicando lógica FIFO
      */
-    private function procesarProductoIndividual($venta, $producto, $cantidad)
+    private function procesarProductoIndividual($venta, $producto, $cantidad, int $recargo = 0)
     {
         $cantidadRestante = $cantidad;
-        $precioUnitario = $producto->precioVenta;
+        $precioUnitario = $producto->precioVenta + $recargo;
         $totalProducto = $precioUnitario * $cantidad;
 
         $lotes = $this->obtenerLotesDisponibles($producto->id);
@@ -70,7 +71,7 @@ class GestionProductosController extends Controller
         foreach ($lotes as $lote) {
             if ($cantidadRestante <= 0) break;
 
-            $cantidadUsada = $this->procesarLote($venta, $producto, $lote, $cantidadRestante);
+            $cantidadUsada = $this->procesarLote($venta, $producto, $lote, $cantidadRestante, $recargo);
             $cantidadRestante -= $cantidadUsada;
         }
 
@@ -97,25 +98,26 @@ class GestionProductosController extends Controller
     /**
      * Procesa un lote específico de stock
      */
-    private function procesarLote($venta, $producto, $lote, $cantidadRestante)
+    private function procesarLote($venta, $producto, $lote, $cantidadRestante, int $recargo = 0)
     {
         $cantidadAUsar = min($cantidadRestante, $lote->stock);
         
-        // Calcular el precio total para esta cantidad específica
-        $precioTotal = $producto->precioVenta * $cantidadAUsar;
+        // Calcular el precio total para esta cantidad específica (precio base + recargo unitario)
+        $precioTotal = ($producto->precioVenta + $recargo) * $cantidadAUsar;
 
         // Actualizar stock del lote
         DB::table('stock_productos')
             ->where('id', $lote->id)
             ->decrement('stock', $cantidadAUsar);
 
-        // Crear detalle de venta CON EL PRECIO TOTAL
+        // Crear detalle de venta CON EL PRECIO TOTAL Y RECARGO UNITARIO
         DetalleVentaProducto::create([
             'idVenta' => $venta->id,
             'idProducto' => $producto->id,
             'id_stock_producto' => $lote->id,
             'cantidad' => $cantidadAUsar,
             'precio' => $precioTotal, // Precio total en lugar de precio unitario
+            'recargo' => $recargo,
         ]);
 
         return $cantidadAUsar;
@@ -142,25 +144,32 @@ class GestionProductosController extends Controller
      */
     public function verificarDisponibilidad(array $detalles)
     {
+        // Acumular cantidades por idProducto para validar correctamente cuando un mismo producto aparece múltiples veces
+        $cantidadesPorProducto = [];
+        foreach ($detalles as $item) {
+            $idProducto = $item['idProducto'];
+            $cantidadesPorProducto[$idProducto] = ($cantidadesPorProducto[$idProducto] ?? 0) + $item['cantidad'];
+        }
+
         $resultados = [];
 
-        foreach ($detalles as $item) {
+        foreach ($cantidadesPorProducto as $idProducto => $cantidadTotal) {
             try {
-                $producto = $this->validarProducto($item['idProducto']);
-                $this->validarStock($producto, $item['cantidad']);
+                $producto = $this->validarProducto($idProducto);
+                $this->validarStock($producto, $cantidadTotal);
                 
                 $resultados[] = [
-                    'idProducto' => $item['idProducto'],
+                    'idProducto' => $idProducto,
                     'disponible' => true,
                     'stock_actual' => $producto->stock_global_actual,
-                    'cantidad_solicitada' => $item['cantidad']
+                    'cantidad_solicitada' => $cantidadTotal
                 ];
             } catch (\Exception $e) {
                 $resultados[] = [
-                    'idProducto' => $item['idProducto'],
+                    'idProducto' => $idProducto,
                     'disponible' => false,
                     'error' => $e->getMessage(),
-                    'cantidad_solicitada' => $item['cantidad']
+                    'cantidad_solicitada' => $cantidadTotal
                 ];
             }
         }
@@ -246,7 +255,8 @@ class GestionProductosController extends Controller
                 'producto_nombre' => $detalle->producto->descripcion ?? 'N/A',
                 'lote_id' => $detalle->id_stock_producto,
                 'cantidad_a_devolver' => $detalle->cantidad,
-                'precio_total' => $detalle->precio
+                'precio_total' => $detalle->precio,
+                'recargo' => $detalle->recargo ?? 0
             ];
         }
 

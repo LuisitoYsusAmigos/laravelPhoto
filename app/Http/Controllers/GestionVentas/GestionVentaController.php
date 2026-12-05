@@ -44,7 +44,8 @@ class GestionVentaController extends Controller
 
             'detalles' => 'nullable|array',
             'detalles.*.idProducto' => 'required_with:detalles|integer',
-            'detalles.*.cantidad' => 'required_with:detalles|integer|min:1'
+            'detalles.*.cantidad' => 'required_with:detalles|integer|min:1',
+            'detalles.*.recargo' => 'nullable|integer|min:0',
             
         ]);
 
@@ -571,6 +572,7 @@ class GestionVentaController extends Controller
                     'id' => $detalle->id,
                     'cantidad' => $detalle->cantidad,
                     'precio' => $detalle->precio,
+                    'recargo' => $detalle->recargo ?? 0,
                     'idVenta' => $detalle->idVenta,
                     'idProducto' => $detalle->idProducto,
                     'producto' => $detalle->producto,
