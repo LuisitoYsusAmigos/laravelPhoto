@@ -12,26 +12,20 @@
 
   $mostrarNombreCategorias = $mostrarNombreCategorias ?? false;
 
-  // Medidas y capas según el tamaño de imagen seleccionado
+  // Medidas y capas según el tamaño de imagen seleccionado (tarjetas de 70mm para 6 productos por página: 2 columnas x 3 filas)
   if ($sizeImage === 2) {
-      $imgTopMm = 8.0;
-      $imgHeightMm = 31.0;
-      $imgMaxWidth = '92%';
-      $detailsHeightMm = 7.0;
-      $detailsBg = 'rgba(255, 255, 255, 0.85)';
+      $imgTopMm = 10.5;
+      $imgHeightMm = 49.0;
+      $imgMaxWidth = '94%';
   } elseif ($sizeImage === 3) {
-      $imgTopMm = 6.0;
-      $imgHeightMm = 34.0;
+      $imgTopMm = 10.0;
+      $imgHeightMm = 54.0;
       $imgMaxWidth = '98%';
-      $detailsHeightMm = 7.0;
-      $detailsBg = 'rgba(255, 255, 255, 0.88)';
   } else {
       // Tamaño 1 (normal)
-      $imgTopMm = 13.5;
-      $imgHeightMm = 26.0;
-      $imgMaxWidth = '85%';
-      $detailsHeightMm = 7.0;
-      $detailsBg = 'transparent';
+      $imgTopMm = 12.0;
+      $imgHeightMm = 46.0;
+      $imgMaxWidth = '88%';
   }
 
   // Logo institucional (public/storage/logo.png)
@@ -182,7 +176,7 @@
       width: 190mm;
       margin: 0 10mm;
       border-collapse: separate;
-      border-spacing: 2.5mm;
+      border-spacing: 3mm;
       table-layout: fixed;
     }
 
@@ -192,8 +186,8 @@
     }
 
     .products-table td {
-      width: 33.33%;
-      height: 48mm;
+      width: 50%;
+      height: 70mm;
       vertical-align: top;
       background: #ffffff;
       padding: 0;
@@ -202,7 +196,7 @@
 
     .product-card {
       width: 100%;
-      height: 48mm;
+      height: 70mm;
       overflow: hidden;
       background: #ffffff;
       position: relative;
@@ -211,27 +205,13 @@
     .product-heading {
       position: relative;
       z-index: 5;
-      height: 6mm;
-      line-height: 6mm;
-      padding: 0 2.5mm;
-      color: #ffffff;
+      height: 10mm;
+      line-height: 3.8mm;
+      padding: 1.2mm 3mm;
+      color: #000000;
       background: {{ $colorSecundario }};
-      font-size: 7.5pt;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .product-details {
-      position: relative;
-      z-index: 3;
-      height: {{ $detailsHeightMm }}mm;
-      line-height: 3.2mm;
-      padding: 1mm 2.5mm 0;
-      font-size: 6.5pt;
-      color: #222222;
-      background: {{ $detailsBg }};
+      font-size: 8.5pt;
+      font-weight: bold;
       overflow: hidden;
     }
 
@@ -269,23 +249,23 @@
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 8.5mm;
-      line-height: 8.5mm;
-      padding-left: 2.5mm;
+      height: 10mm;
+      line-height: 10mm;
+      padding-left: 3mm;
       z-index: 5;
       background: #ffffff;
     }
 
     .product-price {
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 13pt;
-      line-height: 8.5mm;
+      font-size: 15pt;
+      line-height: 10mm;
       font-weight: 800;
       color: #050505;
     }
 
     .product-price .currency {
-      font-size: 8.5pt;
+      font-size: 9.5pt;
       font-weight: 600;
       margin-right: 1mm;
     }
@@ -297,7 +277,7 @@
       width: 0;
       height: 0;
       border-style: solid;
-      border-width: 0 0 8.5mm 8.5mm;
+      border-width: 0 0 10mm 10mm;
       border-color: transparent transparent {{ $colorPrimario }} transparent;
       z-index: 6;
     }
@@ -350,7 +330,7 @@
   </style>
 </head>
 <body>@php
-    $chunks = $productos->chunk(9);
+    $chunks = $productos->chunk(6);
   @endphp@if($chunks->isEmpty())<main class="catalog-page">
       <header class="catalog-header">
         <div class="brand-block">
@@ -461,7 +441,7 @@
       </header>
 
       @php
-        $rows = $chunk->chunk(3);
+        $rows = $chunk->chunk(2);
       @endphp
 
       <table class="products-table" aria-label="Productos del catálogo">
@@ -480,15 +460,14 @@
                         }
                     }
                 }
-                $titulo = !empty($producto->codigo) ? $producto->codigo : 'ART-' . str_pad($producto->id, 3, '0', STR_PAD_LEFT);
+                $descripcion = !empty($producto->descripcion) ? $producto->descripcion : 'Sin descripción';
               @endphp
               <td>
                 <article class="product-card">
-                  <div class="product-heading" title="{{ $titulo }}">{{ $titulo }}</div>
-                  <div class="product-details" title="{{ $producto->descripcion }}">{{ $producto->descripcion }}</div>
+                  <div class="product-heading" title="{{ $descripcion }}">{{ $descripcion }}</div>
                   <div class="product-image">
                     @if($imgPath)
-                      <img src="{{ $imgPath }}" alt="{{ $producto->descripcion }}">
+                      <img src="{{ $imgPath }}" alt="{{ $descripcion }}">
                     @else
                       <span class="no-image">Sin imagen</span>
                     @endif
@@ -503,8 +482,8 @@
               </td>
             @endforeach
 
-            {{-- Rellenar celdas vacías si la última fila tiene menos de 3 productos --}}
-            @for($i = $row->count(); $i < 3; $i++)
+            {{-- Rellenar celdas vacías si la última fila tiene menos de 2 productos --}}
+            @for($i = $row->count(); $i < 2; $i++)
               <td>
                 <article class="product-card empty-card"></article>
               </td>
@@ -515,7 +494,6 @@
         {{-- Rellenar filas vacías si la página tiene menos de 3 filas --}}
         @for($r = $rows->count(); $r < 3; $r++)
           <tr>
-            <td><article class="product-card empty-card"></article></td>
             <td><article class="product-card empty-card"></article></td>
             <td><article class="product-card empty-card"></article></td>
           </tr>
