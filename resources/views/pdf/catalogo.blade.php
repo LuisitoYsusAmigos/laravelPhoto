@@ -55,21 +55,24 @@
     html, body {
       margin: 0;
       padding: 0;
-      background: #dfe1e5;
+      background: {{ !empty($esPdf) ? '#f1f2f5' : '#dfe1e5' }};
       color: {{ $colorSecundario }};
       font-family: Arial, Helvetica, sans-serif;
     }
 
     .catalog-page {
       width: 210mm;
-      margin: 0 auto;
+      height: {{ !empty($esPdf) ? '296mm' : '297mm' }};
+      margin: 0;
       padding: 0;
       background: #f1f2f5;
+      position: relative;
+      overflow: hidden;
       page-break-after: always;
     }
 
     .catalog-page:last-child {
-      page-break-after: avoid;
+      page-break-after: auto;
     }
 
     .catalog-header {
@@ -87,7 +90,7 @@
       left: 0;
       width: 44mm;
       height: 32mm;
-      padding: 2mm;
+      padding: 0;
       color: #ffffff;
       text-align: center;
       background: {{ $colorSecundario }};
@@ -98,6 +101,7 @@
     .brand-logo-wrap {
       width: 40mm;
       height: 28mm;
+      margin: 2mm auto 0;
       line-height: 28mm;
       text-align: center;
       overflow: hidden;
@@ -115,16 +119,16 @@
 
     .brand-symbol {
       display: block;
-      margin: 2mm auto 1mm;
+      margin: 4mm auto 1mm;
       font-size: 20pt;
       line-height: 1;
-      font-weight: 900;
+      font-weight: bold;
     }
 
     .brand-name {
       font-size: 7pt;
       line-height: 1.15;
-      font-weight: 700;
+      font-weight: bold;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -144,13 +148,13 @@
       text-transform: uppercase;
       letter-spacing: 0.8px;
       margin-bottom: 1mm;
-      font-weight: 700;
+      font-weight: bold;
     }
 
     .header-title .large {
       display: block;
       font-size: 19pt;
-      font-weight: 800;
+      font-weight: bold;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -257,16 +261,16 @@
     }
 
     .product-price {
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: Helvetica, Arial, sans-serif;
       font-size: 15pt;
       line-height: 10mm;
-      font-weight: 800;
+      font-weight: bold;
       color: #050505;
     }
 
     .product-price .currency {
       font-size: 9.5pt;
-      font-weight: 600;
+      font-weight: bold;
       margin-right: 1mm;
     }
 
@@ -288,37 +292,43 @@
     }
 
     .catalog-footer {
+      position: absolute;
+      left: 10mm;
+      bottom: 8mm;
       width: 190mm;
-      margin: 2mm 10mm 0;
       height: 12mm;
       background: {{ $colorSecundario }};
-      position: relative;
+      overflow: hidden;
     }
 
     .footer-red {
       position: absolute;
       left: 0;
       top: 0;
-      bottom: 0;
       width: 165mm;
+      height: 12mm;
       background: {{ $colorPrimario }};
       border-top-right-radius: 6mm;
-      padding: 0 6mm;
+      padding: 4.2mm 6mm 0;
       color: #ffffff;
       font-size: 7.5pt;
-      line-height: 12mm;
+      line-height: 1.2;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .footer-globe {
-      font-size: 11pt;
+    .footer-dot {
+      display: inline-block;
+      width: 2.2mm;
+      height: 2.2mm;
+      border-radius: 50%;
+      border: 0.45mm solid #ffffff;
       margin-right: 2mm;
-      vertical-align: middle;
+      vertical-align: -0.3mm;
     }
 
-    @media screen {
+    @if(empty($esPdf))
       body {
         padding: 24px;
       }
@@ -326,7 +336,7 @@
         margin: 0 auto 24px;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
       }
-    }
+    @endif
   </style>
 </head>
 <body>@php
@@ -372,13 +382,7 @@
       </div>
       <footer class="catalog-footer">
         <div class="footer-red">
-          <span class="footer-globe">&#9678;</span>
-          <span>
-            {{ $sucursal->nombre_sucursal ?? '' }}
-            @if(!empty($sucursal->direccion)) + {{ $sucursal->direccion }} @endif
-            @if(!empty($sucursal->contactos)) + cel : {{ $sucursal->contactos }} @endif
-            &bull; Catálogo Digital
-          </span>
+          <span class="footer-dot"></span><span>{{ $sucursal->nombre_sucursal ?? '' }}@if(!empty($sucursal->direccion)) + {{ $sucursal->direccion }}@endif @if(!empty($sucursal->contactos)) + cel : {{ $sucursal->contactos }}@endif &bull; Catálogo Digital</span>
         </div>
       </footer>
     </main>
@@ -502,13 +506,7 @@
 
       <footer class="catalog-footer">
         <div class="footer-red">
-          <span class="footer-globe">&#9678;</span>
-          <span>
-            {{ $sucursal->nombre_sucursal ?? '' }}
-            @if(!empty($sucursal->direccion)) + {{ $sucursal->direccion }} @endif
-            @if(!empty($sucursal->contactos)) + cel : {{ $sucursal->contactos }} @endif
-            &bull; Catálogo Digital
-          </span>
+          <span class="footer-dot"></span><span>{{ $sucursal->nombre_sucursal ?? '' }}@if(!empty($sucursal->direccion)) + {{ $sucursal->direccion }}@endif @if(!empty($sucursal->contactos)) + cel : {{ $sucursal->contactos }}@endif &bull; Catálogo Digital</span>
         </div>
       </footer>
     </main>
