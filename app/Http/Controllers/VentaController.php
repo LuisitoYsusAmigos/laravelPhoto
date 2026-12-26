@@ -523,7 +523,8 @@ public function completarVenta($id)
 
     $venta->update([
                 'recogido' => true,
-                'saldo' => $venta->precioTotal
+                'saldo' => $venta->precioTotal,
+                'fechaEntrega' => now(),
               ]);
 
     return response()->json([

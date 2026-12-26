@@ -143,20 +143,25 @@ class PagoController extends Controller
         }
 
         $venta = Venta::find($request->idVenta);
+        $fechaEntrega = Carbon::now();
         //dd($venta);
         $montoPagado = $venta->saldo + $venta->descuento;
         //dd($montoPago, ' esto es el monto pago y el precio total es ', $venta->precioTotal);
         // Validar que el precio total y saldo sean diferentes (venta incompleta)
         if ($venta->precioTotal == $montoPagado) {
 
-            DB::update('UPDATE ventas SET recogido = 1 WHERE id = ?', [$venta->id]);
+            DB::update('UPDATE ventas SET recogido = 1, fechaEntrega = ? WHERE id = ?', [
+                $fechaEntrega->toDateTimeString(),
+                $venta->id
+            ]);
 
             $ventaController = new VentaController();
             return response()->json([
                 'message' => 'El pago estaba completo, ya se realizó el marcado como recogido.',
                 'pago' => 0,
                 'monto_pagado' => 0,
-                'venta_completada' => true
+                'venta_completada' => true,
+                'fechaEntrega' => $fechaEntrega->toDateTimeString(),
             ], 201);
         }
 
@@ -175,7 +180,7 @@ class PagoController extends Controller
             'idVenta' => $request->idVenta,
             'idFormaPago' => $request->idFormaPago,
             'monto' => $montoFaltante,
-            'fecha' => Carbon::now()->toDateString()
+            'fecha' => $fechaEntrega->toDateString()
         ]);
 
         // Actualizar el saldo de la venta
@@ -184,14 +189,18 @@ class PagoController extends Controller
         $venta->update([
             'entregado' => true
         ]);
-        DB::update('UPDATE ventas SET recogido = 1 WHERE id = ?', [$venta->id]);
+        DB::update('UPDATE ventas SET recogido = 1, fechaEntrega = ? WHERE id = ?', [
+            $fechaEntrega->toDateTimeString(),
+            $venta->id
+        ]);
 
 
         return response()->json([
             'message' => 'Pago completado exitosamente',
             'pago' => $pago,
             'monto_pagado' => $montoFaltante,
-            'venta_completada' => true
+            'venta_completada' => true,
+            'fechaEntrega' => $fechaEntrega->toDateTimeString(),
         ], 201);
     }
 }
